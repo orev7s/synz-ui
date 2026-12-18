@@ -12,3 +12,9 @@ If Playwright is installed elsewhere, set PLAYWRIGHT_PATH to the package path. S
 - On the active large draft, alternate two literal end-of-file queries and time dispatch until the expected text is displayed, plus the same two animation frames. Each interaction gets 3 warmup iterations and 24 measurements, p50/p95 nearest-rank.
 - Reload DCL is a separate metric: saved workspace, no HTTP cache, same warm browser process, 2 warmups and 12 samples. DCL does not imply first paint or a native cold launch.
 - Headless Chrome can vary with shared CPU and the 60 Hz frame clock. Small timing changes and tail percentiles are noisy. Test physical target devices before generalizing.
+
+## Recorded run
+
+See [the full measurement matrix](performance-results.json) for p50 and p95. With 160 saved drafts in desktop Chromium 159 on a 2-vCPU Linux VPS, selecting a small draft went from **9.3 to 1.6 ms** median. Switching between two ~192 KiB drafts went from **31.7 to 26.2 ms** (p95: 61.5 to 34.3 ms). The proposed editor retained the same first tab node for all 24 switches and wrote **zero full draft snapshots**, versus 24 rewritten snapshots before.
+
+Finding a filename among 160 drafts took 0.7 ms median (new command, not a speedup over a baseline). In-file end-of-document find was already sub-millisecond. The heavy full-reload DCL was **slower** this run (64.4 to 147.4 ms), and a preceding run of the candidate was faster than baseline. We do **not** claim startup, disk import, native app (not tested), or all-case frame-rate improvements. These are measurements of a standalone local prototype, not a native app.
