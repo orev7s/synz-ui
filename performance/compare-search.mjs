@@ -33,3 +33,18 @@ for(const q of ['Scene-','Scene-19999','absent']){
   const times=Array.from({length:35},()=>elapsed(()=>findDocuments(docs,q))).slice(5);
   console.log('20,000 filenames / '+q+' (ms): '+stat(times,.5).toFixed(3)+' / '+stat(times,.95).toFixed(3)+' (median / p95)');
 }
+
+// Probe layouts that stress line tracking independently of literal matching.
+for (const [label, body] of [
+  ['1 MiB all newlines', '\n'.repeat(1024**2)],
+  ['16 KiB short source', 'local title = "sky"\n'.repeat(819)],
+  ['4 MiB 64 KiB lines', ('a'.repeat(65_535)+'\n').repeat(64)],
+  ['1.05M units mixed CR and CRLF', 'local t=2\r\nlocal x=9\r'.repeat(50_000)]
+]) {
+  const source = body + 'NeEdLe';
+  const query = 'needle';
+  const cached = createTextSearcher(source);
+  assert.deepEqual(cached(query), baseline.searchText(source, query));
+  compare(label+' cold EOF',()=>baseline.searchText(source,query),()=>createTextSearcher(source)(query));
+  compare(label+' repeated EOF',()=>baseline.searchText(source,query),()=>cached(query));
+}

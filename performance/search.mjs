@@ -9,20 +9,17 @@ function advance(text, position, from, to) {
   const part = text.slice(from, to);
   // Use native indexOf for common LF-only sources. CRLF counts at its LF,
   // even if the interval ends (or a match starts) between CR and LF.
-  if (!part.includes('\r')) {
-    for (let i = part.indexOf('\n'); i !== -1; i = part.indexOf('\n', i + 1)) {
-      position.line++;
-      position.start = from + i + 1;
-    }
-  } else {
-    const breaks = /[\r\n]/g;
-    for (let hit; (hit = breaks.exec(part));) {
-      const at = from + hit.index;
-      if (hit[0] === '\r' && text.charCodeAt(at + 1) === 10) continue;
-      position.line++;
-      position.start = at + 1;
-    }
+  let last = -1;
+  for (let i = part.indexOf('\n'); i !== -1; i = part.indexOf('\n', i + 1)) {
+    position.line++;
+    last = i;
   }
+  for (let i = part.indexOf('\r'); i !== -1; i = part.indexOf('\r', i + 1)) {
+    if (text.charCodeAt(from + i + 1) === 10) continue;
+    position.line++;
+    if (i > last) last = i;
+  }
+  if (last !== -1) position.start = from + last + 1;
 }
 
 /** Keep this function for repeat queries on one immutable document. */
