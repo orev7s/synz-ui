@@ -57,22 +57,43 @@ function change(action, immediate = true) {
   if (immediate) flush();
   else { status('Saving…'); saveTimer = setTimeout(flush, 250); }
 }
-function selectedTab() { return tabs.querySelector('[aria-selected=true]'); }
+// Only structural operations reconcile tab membership. Clean switches update two nodes.
+const tabNodes = new Map();
+let nextTabId = 0, displayedId;
+function selectedTab() { return tabNodes.get(state.activeId); }
 function focusActive() { (selectedTab() || el('create')).focus(); }
-function render() {
+function syncTabs() {
+  const existing = new Set(tabNodes.keys()), additions = document.createDocumentFragment();
+  for (const item of state.documents) {
+    existing.delete(item.id);
+    let tab = tabNodes.get(item.id);
+    if (!tab) {
+      tab = document.createElement('button');
+      tab.type = 'button'; tab.id = 'tab-' + nextTabId++; tab.dataset.id = item.id; tab.dataset.testid = 'document-tab';
+      tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', 'panel');
+      tab.setAttribute('aria-selected', 'false'); tab.tabIndex = -1;
+      tabNodes.set(item.id, tab); additions.append(tab);
+    }
+    if (tab.textContent !== item.name) tab.textContent = item.name;
+  }
+  for (const id of existing) { tabNodes.get(id).remove(); tabNodes.delete(id); }
+  if (additions.childNodes.length) tabs.append(additions);
+}
+function markSelected(tab, selected) {
+  if (!tab) return;
+  tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1;
+}
+function render(structureChanged = true) {
   renameForm.hidden = true;
+  if (structureChanged) syncTabs();
   const doc = active();
-  tabs.replaceChildren(...state.documents.map((item, i) => {
-    const tab = document.createElement('button');
-    tab.type = 'button'; tab.id = 'tab-' + i; tab.dataset.id = item.id; tab.dataset.testid = 'document-tab';
-    tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', 'panel');
-    const selected = doc?.id === item.id;
-    tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1; tab.textContent = item.name;
-    return tab;
-  }));
+  if (displayedId !== state.activeId) {
+    markSelected(tabNodes.get(displayedId), false); markSelected(selectedTab(), true);
+    source.value = doc?.text || ''; displayedId = state.activeId;
+  }
   if (doc) el('panel').setAttribute('aria-labelledby', selectedTab().id); else el('panel').removeAttribute('aria-labelledby');
   el('filename').textContent = doc?.name || 'No drafts yet';
-  source.value = doc?.text || ''; source.disabled = !doc; source.placeholder = doc ? '' : 'Create a new draft to start writing.';
+  source.disabled = !doc; source.placeholder = doc ? '' : 'Create a new draft to start writing.';
   for (const id of ['rename','download','close','query']) el(id).disabled = !doc;
   renderMatches();
 }
@@ -97,7 +118,7 @@ function select(id) {
   if (next !== state) {
     state = next;
     try { sessionStorage.setItem(viewKey, JSON.stringify({revision, id})); } catch { /* Optional view state. */ }
-    render();
+    render(false);
   }
   focusActive();
 }
