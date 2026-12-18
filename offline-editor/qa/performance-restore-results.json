@@ -1,0 +1,137 @@
+{
+  "browser": "159.0.8154.107",
+  "unit": "ms",
+  "pairsPerBlock": 8,
+  "summary": {
+    "before": {
+      "mount": {
+        "htmlResponse": {
+          "p50": 5.5,
+          "p95": 10.6
+        },
+        "resourcesReady": {
+          "p50": 46.4,
+          "p95": 67.7
+        },
+        "remainingToDcl": {
+          "p50": 14.6,
+          "p95": 28.4
+        },
+        "dcl": {
+          "p50": 64.9,
+          "p95": 90.8
+        },
+        "load": {
+          "p50": 103.6,
+          "p95": 142.4
+        }
+      },
+      "reload": {
+        "htmlResponse": {
+          "p50": 5.6,
+          "p95": 9.8
+        },
+        "resourcesReady": {
+          "p50": 45.8,
+          "p95": 92.9
+        },
+        "remainingToDcl": {
+          "p50": 15.2,
+          "p95": 26.2
+        },
+        "dcl": {
+          "p50": 58.9,
+          "p95": 113.6
+        },
+        "load": {
+          "p50": 98.7,
+          "p95": 143.9
+        }
+      }
+    },
+    "after": {
+      "mount": {
+        "htmlResponse": {
+          "p50": 6,
+          "p95": 9.6
+        },
+        "resourcesReady": {
+          "p50": 52.9,
+          "p95": 79.9
+        },
+        "remainingToDcl": {
+          "p50": 16.2,
+          "p95": 50.7
+        },
+        "dcl": {
+          "p50": 71.8,
+          "p95": 127.5
+        },
+        "load": {
+          "p50": 108.2,
+          "p95": 188.3
+        }
+      },
+      "reload": {
+        "htmlResponse": {
+          "p50": 5.7,
+          "p95": 13.2
+        },
+        "resourcesReady": {
+          "p50": 46.3,
+          "p95": 90.2
+        },
+        "remainingToDcl": {
+          "p50": 17.1,
+          "p95": 29.9
+        },
+        "dcl": {
+          "p50": 62.1,
+          "p95": 111.6
+        },
+        "load": {
+          "p50": 106.3,
+          "p95": 158.6
+        }
+      }
+    }
+  },
+  "blockMediansDclMs": [
+    {
+      "order": "before \u2192 after",
+      "pairs": 8,
+      "before": {
+        "mount": 59.3,
+        "reload": 57.1
+      },
+      "after": {
+        "mount": 67.7,
+        "reload": 62.1
+      }
+    },
+    {
+      "order": "after \u2192 before",
+      "pairs": 8,
+      "before": {
+        "mount": 73.6,
+        "reload": 61
+      },
+      "after": {
+        "mount": 82.4,
+        "reload": 63
+      }
+    },
+    {
+      "order": "before \u2192 after",
+      "pairs": 8,
+      "before": {
+        "mount": 62,
+        "reload": 58.9
+      },
+      "after": {
+        "mount": 78.8,
+        "reload": 57.5
+      }
+    }
+  ]
+}

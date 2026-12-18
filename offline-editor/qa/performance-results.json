@@ -1,0 +1,285 @@
+{
+  "runtime": "2 vCPU Linux x86_64 VPS, Intel Xeon Platinum 8488C; Node 26.13.1",
+  "baseline": {
+    "commit": "472af5d",
+    "browser": "159.0.8154.107",
+    "milliseconds": true,
+    "fixtures": [
+      {
+        "name": "everyday",
+        "count": 40,
+        "small": 1500,
+        "big": 32768,
+        "charsPerSnapshot": 128657,
+        "results": {
+          "switchSmall": {
+            "ready": {
+              "n": 24,
+              "p50": 5.1,
+              "p95": 9.1
+            },
+            "twoFrames": {
+              "n": 24,
+              "p50": 33.4,
+              "p95": 33.5
+            },
+            "sameFirstTab": 0,
+            "draftWrites": 24,
+            "draftCharsWritten": 3087788
+          },
+          "switchLarge": {
+            "ready": {
+              "n": 24,
+              "p50": 10.6,
+              "p95": 18.3
+            },
+            "twoFrames": {
+              "n": 24,
+              "p50": 33.3,
+              "p95": 34.9
+            },
+            "sameFirstTab": 0,
+            "draftWrites": 24,
+            "draftCharsWritten": 3087816
+          },
+          "searchTail": {
+            "ready": {
+              "n": 24,
+              "p50": 0.7,
+              "p95": 1.7
+            },
+            "twoFrames": {
+              "n": 24,
+              "p50": 33.4,
+              "p95": 35.2
+            },
+            "sameFirstTab": 24,
+            "draftWrites": 0,
+            "draftCharsWritten": 0
+          },
+          "restoreDcl": {
+            "n": 12,
+            "p50": 44.6,
+            "p95": 65.2
+          }
+        }
+      },
+      {
+        "name": "heavy",
+        "count": 160,
+        "small": 2800,
+        "big": 196608,
+        "charsPerSnapshot": 865477,
+        "results": {
+          "switchSmall": {
+            "ready": {
+              "n": 24,
+              "p50": 9.3,
+              "p95": 15.2
+            },
+            "twoFrames": {
+              "n": 24,
+              "p50": 33.3,
+              "p95": 33.6
+            },
+            "sameFirstTab": 0,
+            "draftWrites": 24,
+            "draftCharsWritten": 20771468
+          },
+          "switchLarge": {
+            "ready": {
+              "n": 24,
+              "p50": 31.7,
+              "p95": 61.5
+            },
+            "twoFrames": {
+              "n": 24,
+              "p50": 50,
+              "p95": 88.2
+            },
+            "sameFirstTab": 0,
+            "draftWrites": 24,
+            "draftCharsWritten": 20771520
+          },
+          "searchTail": {
+            "ready": {
+              "n": 24,
+              "p50": 0.6,
+              "p95": 0.8
+            },
+            "twoFrames": {
+              "n": 24,
+              "p50": 33.4,
+              "p95": 33.8
+            },
+            "sameFirstTab": 24,
+            "draftWrites": 0,
+            "draftCharsWritten": 0
+          },
+          "restoreDcl": {
+            "n": 12,
+            "p50": 64.4,
+            "p95": 113.5
+          }
+        }
+      }
+    ],
+    "publishedEquivalent": "b9543bc"
+  },
+  "candidate": {
+    "commit": "c0108c4",
+    "browser": "159.0.8154.107",
+    "milliseconds": true,
+    "fixtures": [
+      {
+        "name": "everyday",
+        "count": 40,
+        "small": 1500,
+        "big": 32768,
+        "charsPerSnapshot": 128657,
+        "results": {
+          "switchSmall": {
+            "ready": {
+              "n": 24,
+              "p50": 1.4,
+              "p95": 1.8
+            },
+            "twoFrames": {
+              "n": 24,
+              "p50": 33.3,
+              "p95": 33.5
+            },
+            "sameFirstTab": 24,
+            "draftWrites": 0,
+            "draftCharsWritten": 0
+          },
+          "switchLarge": {
+            "ready": {
+              "n": 24,
+              "p50": 5.2,
+              "p95": 8.2
+            },
+            "twoFrames": {
+              "n": 24,
+              "p50": 33.4,
+              "p95": 33.6
+            },
+            "sameFirstTab": 24,
+            "draftWrites": 0,
+            "draftCharsWritten": 0
+          },
+          "searchTail": {
+            "ready": {
+              "n": 24,
+              "p50": 0.6,
+              "p95": 0.8
+            },
+            "twoFrames": {
+              "n": 24,
+              "p50": 33.4,
+              "p95": 33.5
+            },
+            "sameFirstTab": 24,
+            "draftWrites": 0,
+            "draftCharsWritten": 0
+          },
+          "findFilename": {
+            "ready": {
+              "n": 24,
+              "p50": 0.6,
+              "p95": 0.9
+            },
+            "twoFrames": {
+              "n": 24,
+              "p50": 33.4,
+              "p95": 33.6
+            },
+            "sameFirstTab": 24,
+            "draftWrites": 0,
+            "draftCharsWritten": 0
+          },
+          "restoreDcl": {
+            "n": 12,
+            "p50": 67.8,
+            "p95": 102
+          }
+        }
+      },
+      {
+        "name": "heavy",
+        "count": 160,
+        "small": 2800,
+        "big": 196608,
+        "charsPerSnapshot": 865477,
+        "results": {
+          "switchSmall": {
+            "ready": {
+              "n": 24,
+              "p50": 1.6,
+              "p95": 2.1
+            },
+            "twoFrames": {
+              "n": 24,
+              "p50": 33.3,
+              "p95": 33.5
+            },
+            "sameFirstTab": 24,
+            "draftWrites": 0,
+            "draftCharsWritten": 0
+          },
+          "switchLarge": {
+            "ready": {
+              "n": 24,
+              "p50": 26.2,
+              "p95": 34.3
+            },
+            "twoFrames": {
+              "n": 24,
+              "p50": 38.6,
+              "p95": 55.2
+            },
+            "sameFirstTab": 24,
+            "draftWrites": 0,
+            "draftCharsWritten": 0
+          },
+          "searchTail": {
+            "ready": {
+              "n": 24,
+              "p50": 0.7,
+              "p95": 1.2
+            },
+            "twoFrames": {
+              "n": 24,
+              "p50": 33.2,
+              "p95": 35.5
+            },
+            "sameFirstTab": 24,
+            "draftWrites": 0,
+            "draftCharsWritten": 0
+          },
+          "findFilename": {
+            "ready": {
+              "n": 24,
+              "p50": 0.7,
+              "p95": 1.1
+            },
+            "twoFrames": {
+              "n": 24,
+              "p50": 33.3,
+              "p95": 34
+            },
+            "sameFirstTab": 24,
+            "draftWrites": 0,
+            "draftCharsWritten": 0
+          },
+          "restoreDcl": {
+            "n": 12,
+            "p50": 147.4,
+            "p95": 238.5
+          }
+        }
+      }
+    ],
+    "publishedEquivalent": "3efa1c7"
+  }
+}
