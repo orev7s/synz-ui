@@ -62,12 +62,14 @@ function renderMatches() {
   clearTimeout(searchTimer);
   const doc = active(), term = query.value; results.replaceChildren();
   if (!doc || !term) { el('count').textContent = ''; return; }
-  const { matches, truncated } = searchText(doc.text, term, {limit:40});
+  // Textareas normalize CR/CRLF to LF; search the displayed buffer so selections align.
+  const displayedText = source.value;
+  const { matches, truncated } = searchText(displayedText, term, {limit:40});
   el('count').textContent = matches.length + (truncated ? '+' : '') + (matches.length === 1 ? ' match' : ' matches');
   for (const match of matches) {
     const li = document.createElement('li'), button = document.createElement('button');
     button.dataset.testid = 'search-result';
-    button.textContent = 'Line ' + match.line + ', column ' + match.column + ' · ' + doc.text.slice(match.offset, match.offset + 46).split(/[\r\n]/, 1)[0];
+    button.textContent = 'Line ' + match.line + ', column ' + match.column + ' · ' + displayedText.slice(match.offset, match.offset + 46).split(/[\r\n]/, 1)[0];
     button.onclick = () => { source.focus(); source.setSelectionRange(match.offset, match.offset + match.length); };
     li.append(button); results.append(li);
   }
@@ -75,7 +77,7 @@ function renderMatches() {
 function select(id) { change({type:'select',id}); render(); focusActive(); }
 function rename() {
   const doc = active(); if (!doc) return;
-  renameForm.hidden = false; nameInput.value = doc.name; nameInput.focus(); nameInput.select();
+  renameForm.hidden = false; nameInput.setCustomValidity(''); nameInput.value = doc.name; nameInput.focus(); nameInput.select();
 }
 function remove() {
   const doc = active(); if (!doc || !confirm('Remove "' + doc.name + '" from this browser? Download it first if you need a copy.')) return;
@@ -103,7 +105,10 @@ renameForm.onsubmit = e => {
 el('create').onclick = () => {
   let n = 1; const names = new Set(state.documents.map(d => d.name));
   while (names.has('Untitled ' + n + '.luau')) ++n;
-  const id = crypto.randomUUID();
+  // IDs only need to be unique within one workspace (no cloud or merge).
+  const ids = new Set(state.documents.map(d => d.id));
+  let i = n; while (ids.has('draft-' + i)) ++i;
+  const id = 'draft-' + i;
   change({type:'open',document:{id,name:'Untitled ' + n + '.luau',text:''}}); render(); source.focus();
 };
 source.oninput = () => {
