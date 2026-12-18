@@ -1,0 +1,132 @@
+import { emptyWorkspace, updateWorkspace } from './model/documents.mjs';
+import { createDraftStore } from './reliability/drafts.mjs';
+import { searchText } from './performance/search.mjs';
+
+const el = id => document.getElementById(id);
+const tabs = el('tabs'), source = el('source'), query = el('query');
+const results = el('results'), renameForm = el('rename-form'), nameInput = el('name-input');
+const initialDocs = [
+  { id: 'lantern', name: 'Lantern.luau', text: '-- Studio notes: lantern palette\nlocal palette = {\n    warm = Color3.fromRGB(244, 183, 96),\n    cool = Color3.fromRGB(84, 151, 174),\n}\n\nreturn palette\n' },
+  { id: 'tide', name: 'Tide.luau', text: '-- Shared constants for a shoreline scene\nlocal tide = {\n    height = 1.8,\n    period = 12,\n}\n\nreturn tide\n' },
+];
+function starters() {
+  const added = initialDocs.reduce((s, document) => updateWorkspace(s, { type: 'open', document }), emptyWorkspace());
+  return updateWorkspace(added, { type: 'select', id: initialDocs[0].id });
+}
+let storage; try { storage = window.localStorage; } catch { /* Restricted browser. */ }
+const store = createDraftStore(storage);
+const loaded = store.load();
+let state = (loaded.ok && loaded.state) || starters();
+if (state.activeId === null && state.documents.length) state = updateWorkspace(state, {type: 'select', id:state.documents[0].id});
+let revision = loaded.ok ? loaded.revision : 0, dirty = false, saveTimer, searchTimer;
+const active = () => state.documents.find(doc => doc.id === state.activeId);
+const status = message => { if (el('status').textContent !== message) el('status').textContent = message; };
+const storageError = reason => ({
+  conflict:'Another window saved changes. Download your draft before reloading.',
+  'storage-full':'Storage is full. Download your draft to keep a copy.',
+  'storage-unavailable':'Browser storage is unavailable. Download your draft to keep a copy.',
+}[reason] ?? 'Saved data could not be safely updated. Download your draft to keep a copy.');
+function flush() {
+  clearTimeout(saveTimer);
+  if (!dirty) return;
+  const result = store.save(state, revision);
+  if (!result.ok) { status(storageError(result.error)); return; }
+  revision = result.revision; dirty = false; status('Saved in this browser.');
+}
+function change(action, immediate = true) {
+  const next = updateWorkspace(state, action); if (next === state) return;
+  state = next; dirty = true; clearTimeout(saveTimer);
+  if (immediate) flush();
+  else { status('Saving…'); saveTimer = setTimeout(flush, 250); }
+}
+function selectedTab() { return tabs.querySelector('[aria-selected=true]'); }
+function focusActive() { (selectedTab() || el('create')).focus(); }
+function render() {
+  renameForm.hidden = true;
+  const doc = active();
+  tabs.replaceChildren(...state.documents.map((item, i) => {
+    const tab = document.createElement('button');
+    tab.type = 'button'; tab.id = 'tab-' + i; tab.dataset.id = item.id; tab.dataset.testid = 'document-tab';
+    tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', 'panel');
+    const selected = doc?.id === item.id;
+    tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1; tab.textContent = item.name;
+    return tab;
+  }));
+  if (doc) el('panel').setAttribute('aria-labelledby', selectedTab().id); else el('panel').removeAttribute('aria-labelledby');
+  el('filename').textContent = doc?.name || 'No drafts yet';
+  source.value = doc?.text || ''; source.disabled = !doc; source.placeholder = doc ? '' : 'Create a new draft to start writing.';
+  for (const id of ['rename','download','close','query']) el(id).disabled = !doc;
+  renderMatches();
+}
+function renderMatches() {
+  clearTimeout(searchTimer);
+  const doc = active(), term = query.value; results.replaceChildren();
+  if (!doc || !term) { el('count').textContent = ''; return; }
+  const { matches, truncated } = searchText(doc.text, term, {limit:40});
+  el('count').textContent = matches.length + (truncated ? '+' : '') + (matches.length === 1 ? ' match' : ' matches');
+  for (const match of matches) {
+    const li = document.createElement('li'), button = document.createElement('button');
+    button.dataset.testid = 'search-result';
+    button.textContent = 'Line ' + match.line + ', column ' + match.column + ' · ' + doc.text.slice(match.offset, match.offset + 46).split(/[\r\n]/, 1)[0];
+    button.onclick = () => { source.focus(); source.setSelectionRange(match.offset, match.offset + match.length); };
+    li.append(button); results.append(li);
+  }
+}
+function select(id) { change({type:'select',id}); render(); focusActive(); }
+function rename() {
+  const doc = active(); if (!doc) return;
+  renameForm.hidden = false; nameInput.value = doc.name; nameInput.focus(); nameInput.select();
+}
+function remove() {
+  const doc = active(); if (!doc || !confirm('Remove "' + doc.name + '" from this browser? Download it first if you need a copy.')) return;
+  change({type:'close',id:doc.id}); render(); focusActive();
+}
+tabs.onclick = e => { const tab = e.target.closest('[role=tab]'); if (tab) select(tab.dataset.id); };
+tabs.onkeydown = e => {
+  const list = state.documents, i = list.findIndex(doc => doc.id === state.activeId);
+  if (i < 0 || !e.target.closest('[role=tab]')) return;
+  const positions = { ArrowLeft:(i + list.length - 1) % list.length, ArrowRight:(i + 1) % list.length, Home:0, End:list.length - 1 };
+  if (Object.hasOwn(positions, e.key)) { e.preventDefault(); select(list[positions[e.key]].id); }
+  else if (e.key === 'F2') { e.preventDefault(); rename(); }
+  else if (e.key === 'Delete') { e.preventDefault(); remove(); }
+};
+el('rename').onclick = rename; el('close').onclick = remove;
+el('cancel-rename').onclick = () => { renameForm.hidden = true; focusActive(); };
+nameInput.oninput = () => nameInput.setCustomValidity('');
+nameInput.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); el('cancel-rename').click(); } };
+renameForm.onsubmit = e => {
+  e.preventDefault(); if (!active()) return;
+  const name = nameInput.value.trim();
+  if (!name) { nameInput.setCustomValidity('Enter a draft name.'); nameInput.reportValidity(); return; }
+  change({type:'rename',id:state.activeId,name}); render(); focusActive();
+};
+el('create').onclick = () => {
+  let n = 1; const names = new Set(state.documents.map(d => d.name));
+  while (names.has('Untitled ' + n + '.luau')) ++n;
+  const id = crypto.randomUUID();
+  change({type:'open',document:{id,name:'Untitled ' + n + '.luau',text:''}}); render(); source.focus();
+};
+source.oninput = () => {
+  if (!active()) return;
+  change({type:'edit',id:state.activeId,text:source.value},false);
+  // Invalidate stale offsets before debouncing the replacement search.
+  if (query.value) { results.replaceChildren(); el('count').textContent = ''; clearTimeout(searchTimer); searchTimer = setTimeout(renderMatches, 90); }
+};
+query.oninput = renderMatches;
+query.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); results.querySelector('button')?.click(); } };
+el('save').onclick = () => { if (!dirty) return; flush(); };
+el('download').onclick = () => {
+  const doc = active(); if (!doc) return;
+  const url = URL.createObjectURL(new Blob([doc.text],{type:'text/plain;charset=utf-8'}));
+  const link = document.createElement('a'); link.href = url; link.download = doc.name; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+document.addEventListener('keydown', e => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  if (e.key.toLowerCase() === 's') { e.preventDefault(); flush(); }
+  if (e.key.toLowerCase() === 'f' && active()) { e.preventDefault(); query.focus(); query.select(); }
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+window.addEventListener('pagehide', flush);
+render();
+status(!loaded.ok ? storageError(loaded.error) : loaded.recovered ? 'Recovered the last readable draft snapshot.' : loaded.state ? 'Restored local drafts.' : 'Sample drafts. Changes save in this browser.');

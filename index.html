@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f4f3ef">
+  <title>Drafts · Local Luau editor</title><link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main>
+  <header><div><p class="eyebrow">LUAU &nbsp;/&nbsp; WORKSPACE</p><h1>Drafts<span>.</span></h1></div>
+    <div class="meta"><strong>Local editor</strong><small>Your text stays in this browser.</small></div></header>
+  <section class="workspace" aria-label="Draft workspace">
+    <div class="topline"><div id="tabs" role="tablist" aria-label="Open drafts"></div><button id="create" data-testid="new-document" aria-label="New document">+ New</button></div>
+    <div class="bar"><strong id="filename">No draft</strong><div class="actions">
+      <button id="rename" data-testid="rename-document">Rename</button><button id="download">Download</button><button id="close" data-testid="close-document">Remove</button>
+    </div></div>
+    <form id="rename-form" hidden><label for="name-input">Draft name</label><input id="name-input" data-testid="rename-input" required>
+      <button data-testid="rename-confirm">Apply</button><button type="button" id="cancel-rename">Cancel</button></form>
+    <div id="panel" role="tabpanel" aria-label="Editor">
+      <label class="sr-only" for="source">Luau source text</label><textarea id="source" data-testid="source-editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea></div>
+    <div class="searchbar"><label for="query">Find in draft</label><input type="search" id="query" data-testid="search-input" placeholder="Search text…" maxlength="8192" autocomplete="off"><span id="count" role="status"></span></div>
+    <ol id="results" aria-label="Search matches"></ol>
+    <footer><span id="status" data-testid="save-status" role="status"></span><button id="save">Save now</button></footer>
+  </section>
+</main>
+<script type="module" src="./app.mjs"></script>
+</body></html>
