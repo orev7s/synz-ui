@@ -58,3 +58,32 @@ test('rejects invalid bounds and input', () => {
 test('pre-cancelled work never returns results', () => {
   assert.throws(()=>searchText('abc','a',{signal:AbortSignal.abort()}),{name:'AbortError'});
 });
+
+test('reuse the immutable-document searcher across distant, backward and multiline matches', async () => {
+  const { createTextSearcher } = await import('./search.mjs');
+  const row = 'local x="K"\r\nlocal y=true\rreturn y\n';
+  const text = row.repeat(1300) + 'OneRareKey' + row.repeat(600) + 'AnotherRareKey';
+  const search = createTextSearcher(text);
+  for (const query of ['AnotherRareKey','OneRareKey','key','y\r','K','\n','x','missing','OneRareKey']) {
+    assert.deepEqual(search(query,{limit:70}), searchText(text,query,{limit:70}));
+    for (const hit of search(query,{limit:70}).matches) {
+      const prefix = text.slice(0,hit.offset);
+      // The LF in CRLF still belongs to the preceding line in this API.
+      const complete = prefix.match(/\n|\r(?!\n)/g)?.length ?? 0;
+      const insideCRLF = prefix.endsWith('\r') && text[hit.offset] === '\n';
+      assert.equal(hit.line,1 + complete - Number(insideCRLF));
+    }
+  }
+});
+
+test('quick-open finds literal names only, preserving order and Unicode fold', async () => {
+  const { findDocuments } = await import('./search.mjs');
+  const docs = ['readme.luau','Key[1].luau','my-key[1].lua','Key1.luau'].map((name,i) =>
+    ({id:String(i),name,get text(){throw new Error('name search read file contents');}}));
+  assert.deepEqual(findDocuments(docs,'  KEY[1]  '),{documents:[docs[1],docs[2]],truncated:false});
+  assert.deepEqual(findDocuments(docs,'LUAU',{limit:1}),{documents:[docs[0]],truncated:true});
+  assert.deepEqual(findDocuments(docs,'key[1]',{limit:2}),{documents:[docs[1],docs[2]],truncated:false});
+  assert.deepEqual(findDocuments(docs,'unknown',{limit:0}),{documents:[],truncated:false});
+  assert.deepEqual(findDocuments(docs,'key[1]',{limit:0}),{documents:[],truncated:true});
+  assert.deepEqual(findDocuments(docs,'  '),{documents:[],truncated:false});
+});
