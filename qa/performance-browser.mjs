@@ -81,6 +81,19 @@ try {
           await sleep(2);
         }
       });
+      const scope=document.querySelector('#scope');
+      if(scope && [...scope.options].some(o=>o.value==='names')){
+        scope.value='names'; scope.dispatchEvent(new Event('change',{bubbles:true}));
+        await measure('findFilename', async i=>{
+          const target='Environment-'+(i%2?15:16)+'.luau';
+          input.value=target; input.dispatchEvent(new Event('input',{bubbles:true}));
+          const deadline=performance.now()+3000;
+          while(document.querySelector('[data-testid=search-result]')?.textContent!==target){
+            if(performance.now()>deadline)throw Error('file not found: '+target);
+            await sleep(2);
+          }
+        });
+      }
       Storage.prototype.setItem=rawSet;
       return rows;
     },f);
