@@ -1,6 +1,6 @@
 # Offline document search
 
-This module searches a local source string without reading or running it. It has no runtime dependencies or side effects.
+This module searches local source text or document names; it never executes a document. It has no runtime dependencies or side effects.
 
 ```js
 import { searchText } from './search.mjs';
@@ -11,7 +11,8 @@ const { matches, truncated } = searchText(source, 'update', { limit: 100 });
 - `line` and `column` are 1-based; `offset`, `length` and columns use original UTF-16 units for native selection APIs. LF, CRLF and CR are supported.
 - Empty queries return no matches. The default result limit is 100; valid range is 0–1,000. `truncated` means at least one more match actually exists. Query length is limited to 8,192 UTF-16 units; apply `maxlength` to the search input.
 - A supplied, already-aborted `AbortSignal` stops a call before scanning. This is synchronous, not in-flight cancellation. For very large files, invoke it in a dedicated worker rather than promising a frame deadline.
-- Literal search and line-location scans move forward through the source. No lowercased source copy or complete line index is allocated. Returned data grows only with the match limit.
+- For an active document, use `const search = createTextSearcher(displayedText)` and call `search(query, options)` across keystrokes; discard it on source change. Search adds one small line/offset checkpoint per 16,384 UTF-16 code units **up to a matched region**, not for every line. Missing queries allocate no additional checkpoints. No lowercased source copy or global cache is retained.
+- Quick Open uses `findDocuments(documents, query, {limit:40})`. This searches only names, preserves workspace order and stops after the first omitted hit. Leading/trailing query whitespace is ignored here, not in source search. Results refer to the original document objects; file contents are not read.
 
 ### Verify locally
 
@@ -20,4 +21,11 @@ node --test performance/search.test.mjs
 node performance/bench.mjs
 ```
 
-The benchmark uses generated ASCII Luau-like lines (1 and 8 MiB), 5 warmups and 30 samples/workload. Example medians on Node 26.13.1/Linux, measured on the development VPS: at 8 MiB, 0.03 ms for a frequent term capped at 100 results, 9.37 ms for a single match at EOF, and 1.20 ms for no hits. These are module timings, not UI frame times or an original-app speedup. Encoding, hardware, source layout and browser engines affect timing.
+The basic benchmark uses generated ASCII Luau-like lines (1 and 8 MiB). For a paired comparison with the original offline baseline, extract its search module to a temporary `.mjs` file and pass the path to the comparison harness:
+
+```sh
+git show 472af5d:performance/search.mjs > /tmp/synz-baseline-search.mjs
+node performance/compare-search.mjs /tmp/synz-baseline-search.mjs
+```
+
+On Node 26.13.1/Linux, one interleaved run (5 warmups, 30 samples, 8 MiB synthetic source) found a median **10.44 → 5.15 ms** for a repeated EOF match and **9.75 → 7.12 ms** for a cold EOF match. A common capped term measured **0.033 → 0.044 ms**; a miss was **5.00 → 5.07 ms**. With 20,000 synthetic filenames, a match at the end took **0.51 ms**; a common query returning the first 40 took **0.007 ms**. Filename search did not exist in the baseline. These are module measurements and not app open times, UI frame times or a promise for other hardware.

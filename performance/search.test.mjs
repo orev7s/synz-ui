@@ -87,3 +87,12 @@ test('quick-open finds literal names only, preserving order and Unicode fold', a
   assert.deepEqual(findDocuments(docs,'key[1]',{limit:0}),{documents:[],truncated:true});
   assert.deepEqual(findDocuments(docs,'  '),{documents:[],truncated:false});
 });
+
+test('CRLF crossing a cached block boundary retains the original UTF-16 column', async () => {
+  const { createTextSearcher } = await import('./search.mjs');
+  const text = 'a'.repeat(16_383) + '\r\n😀K\rfinal';
+  const search = createTextSearcher(text);
+  assert.deepEqual(search('final').matches[0], {offset:16_389,length:5,line:3,column:1});
+  assert.deepEqual(search('\n').matches[0], {offset:16_384,length:1,line:1,column:16_385});
+  assert.deepEqual(search('k').matches[0], {offset:16_387,length:1,line:2,column:3});
+});
