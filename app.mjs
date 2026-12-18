@@ -26,16 +26,26 @@ const storageError = reason => ({
   'storage-full':'Storage is full. Download your draft to keep a copy.',
   'storage-unavailable':'Browser storage is unavailable. Download your draft to keep a copy.',
 }[reason] ?? 'Saved data could not be safely updated. Download your draft to keep a copy.');
+function protectUnsavedDrafts(event) {
+  flush();
+  if (!dirty) return;
+  event.preventDefault();
+  event.returnValue = true;
+}
 function flush() {
   clearTimeout(saveTimer);
   if (!dirty) return;
   const result = store.save(state, revision);
   if (!result.ok) { status(storageError(result.error)); return; }
-  revision = result.revision; dirty = false; status('Saved in this browser.');
+  revision = result.revision; dirty = false;
+  window.removeEventListener('beforeunload', protectUnsavedDrafts);
+  status('Saved in this browser.');
 }
 function change(action, immediate = true) {
   const next = updateWorkspace(state, action); if (next === state) return;
-  state = next; dirty = true; clearTimeout(saveTimer);
+  state = next;
+  if (!dirty) window.addEventListener('beforeunload', protectUnsavedDrafts);
+  dirty = true; clearTimeout(saveTimer);
   if (immediate) flush();
   else { status('Saving…'); saveTimer = setTimeout(flush, 250); }
 }
