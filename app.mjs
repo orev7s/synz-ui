@@ -17,6 +17,14 @@ let storage; try { storage = window.localStorage; } catch { /* Restricted browse
 const store = createDraftStore(storage);
 const loaded = store.load();
 let state = (loaded.ok && loaded.state) || starters();
+// Navigation is per window. Restoring a view must never write or advance a draft revision.
+const viewKey = 'luau-editor:active-draft';
+try {
+  const view = JSON.parse(sessionStorage.getItem(viewKey));
+  if (view?.revision === loaded.revision && typeof view.id === 'string' && view.id.trim()) {
+    state = updateWorkspace(state, {type:'select', id:view.id});
+  }
+} catch { /* A missing navigation preference does not affect draft recovery. */ }
 if (state.activeId === null && state.documents.length) state = updateWorkspace(state, {type: 'select', id:state.documents[0].id});
 let revision = loaded.ok ? loaded.revision : 0, dirty = false, saveTimer, searchTimer;
 const active = () => state.documents.find(doc => doc.id === state.activeId);
@@ -84,7 +92,15 @@ function renderMatches() {
     li.append(button); results.append(li);
   }
 }
-function select(id) { change({type:'select',id}); render(); focusActive(); }
+function select(id) {
+  const next = updateWorkspace(state, {type:'select', id});
+  if (next !== state) {
+    state = next;
+    try { sessionStorage.setItem(viewKey, JSON.stringify({revision, id})); } catch { /* Optional view state. */ }
+    render();
+  }
+  focusActive();
+}
 function rename() {
   const doc = active(); if (!doc) return;
   renameForm.hidden = false; nameInput.setCustomValidity(''); nameInput.value = doc.name; nameInput.focus(); nameInput.select();
