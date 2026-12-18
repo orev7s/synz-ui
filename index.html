@@ -18,7 +18,7 @@
       <button data-testid="rename-confirm">Apply</button><button type="button" id="cancel-rename">Cancel</button></form>
     <div id="panel" role="tabpanel" aria-label="Editor">
       <label class="sr-only" for="source">Luau source text</label><textarea id="source" data-testid="source-editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea></div>
-    <div class="searchbar"><label for="query">Find in draft</label><input type="search" id="query" data-testid="search-input" placeholder="Search text…" maxlength="8192" autocomplete="off"><span id="count" role="status"></span></div>
+    <div class="searchbar"><select id="scope" aria-label="Search scope"><option value="text">Find in draft</option><option value="names">Find file name</option></select><input type="search" id="query" aria-label="Find text in current draft" data-testid="search-input" placeholder="Search text…" maxlength="8192" autocomplete="off"><span id="count" role="status"></span></div>
     <ol id="results" aria-label="Search matches"></ol>
     <footer><span id="status" data-testid="save-status" role="status"></span><button id="save">Save now</button></footer>
   </section>

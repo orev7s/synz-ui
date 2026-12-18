@@ -1,10 +1,10 @@
 import { emptyWorkspace, updateWorkspace } from './model/documents.mjs';
 import { createDraftStore } from './reliability/drafts.mjs';
-import { searchText } from './performance/search.mjs';
+import { createTextSearcher, findDocuments } from './performance/search.mjs';
 
 const el = id => document.getElementById(id);
 const tabs = el('tabs'), source = el('source'), query = el('query');
-const results = el('results'), renameForm = el('rename-form'), nameInput = el('name-input');
+const scope = el('scope'), results = el('results'), renameForm = el('rename-form'), nameInput = el('name-input');
 const initialDocs = [
   { id: 'lantern', name: 'Lantern.luau', text: '-- Studio notes: lantern palette\nlocal palette = {\n    warm = Color3.fromRGB(244, 183, 96),\n    cool = Color3.fromRGB(84, 151, 174),\n}\n\nreturn palette\n' },
   { id: 'tide', name: 'Tide.luau', text: '-- Shared constants for a shoreline scene\nlocal tide = {\n    height = 1.8,\n    period = 12,\n}\n\nreturn tide\n' },
@@ -59,7 +59,7 @@ function change(action, immediate = true) {
 }
 // Only structural operations reconcile tab membership. Clean switches update two nodes.
 const tabNodes = new Map();
-let nextTabId = 0, displayedId;
+let nextTabId = 0, displayedId, textSearch;
 function selectedTab() { return tabNodes.get(state.activeId); }
 function focusActive() { (selectedTab() || el('create')).focus(); }
 function syncTabs() {
@@ -89,29 +89,46 @@ function render(structureChanged = true) {
   const doc = active();
   if (displayedId !== state.activeId) {
     markSelected(tabNodes.get(displayedId), false); markSelected(selectedTab(), true);
-    source.value = doc?.text || ''; displayedId = state.activeId;
+    source.value = doc?.text || ''; displayedId = state.activeId; textSearch = null;
   }
   if (doc) el('panel').setAttribute('aria-labelledby', selectedTab().id); else el('panel').removeAttribute('aria-labelledby');
   el('filename').textContent = doc?.name || 'No drafts yet';
   source.disabled = !doc; source.placeholder = doc ? '' : 'Create a new draft to start writing.';
-  for (const id of ['rename','download','close','query']) el(id).disabled = !doc;
+  for (const id of ['rename','download','close','query','scope']) el(id).disabled = !doc;
   renderMatches();
 }
 function renderMatches() {
   clearTimeout(searchTimer);
   const doc = active(), term = query.value; results.replaceChildren();
   if (!doc || !term) { el('count').textContent = ''; return; }
-  // Textareas normalize CR/CRLF to LF; search the displayed buffer so selections align.
-  const displayedText = source.value;
-  const { matches, truncated } = searchText(displayedText, term, {limit:40});
-  el('count').textContent = matches.length + (truncated ? '+' : '') + (matches.length === 1 ? ' match' : ' matches');
-  for (const match of matches) {
+  if (term.length > query.maxLength) { el('count').textContent = 'Search is too long.'; return; }
+  // Neither file-name matching nor clean navigation needs to touch the source buffer.
+  let matches, truncated;
+  const items = document.createDocumentFragment();
+  function addResult(label, activate) {
     const li = document.createElement('li'), button = document.createElement('button');
-    button.dataset.testid = 'search-result';
-    button.textContent = 'Line ' + match.line + ', column ' + match.column + ' · ' + displayedText.slice(match.offset, match.offset + 46).split(/[\r\n]/, 1)[0];
-    button.onclick = () => { source.focus(); source.setSelectionRange(match.offset, match.offset + match.length); };
-    li.append(button); results.append(li);
+    button.dataset.testid = 'search-result'; button.textContent = label; button.onclick = activate;
+    li.append(button); items.append(li);
   }
+  if (scope.value === 'names') {
+    ({documents: matches, truncated} = findDocuments(state.documents, term, {limit:40}));
+    for (const file of matches) addResult(file.name, () => { select(file.id); source.focus(); });
+  } else {
+    // Textareas normalize CR/CRLF; offsets must refer to exactly this displayed string.
+    if (!textSearch) {
+      const text = source.value;
+      textSearch = {text, search:createTextSearcher(text)};
+    }
+    ({matches, truncated} = textSearch.search(term, {limit:40}));
+    for (const match of matches) {
+      const excerpt = textSearch.text.slice(match.offset, match.offset + 46).split(/[\r\n]/, 1)[0];
+      addResult('Line ' + match.line + ', column ' + match.column + ' · ' + excerpt, () => {
+        source.focus(); source.setSelectionRange(match.offset, match.offset + match.length);
+      });
+    }
+  }
+  el('count').textContent = matches.length + (truncated ? '+' : '') + (matches.length === 1 ? ' match' : ' matches');
+  results.append(items);
 }
 function select(id) {
   const next = updateWorkspace(state, {type:'select', id});
@@ -161,9 +178,18 @@ el('create').onclick = () => {
 source.oninput = () => {
   if (!active()) return;
   change({type:'edit',id:state.activeId,text:source.value},false);
-  // Invalidate stale offsets before debouncing the replacement search.
-  if (query.value) { results.replaceChildren(); el('count').textContent = ''; clearTimeout(searchTimer); searchTimer = setTimeout(renderMatches, 90); }
+  textSearch = null;
+  // A text edit leaves file-name results unchanged.
+  if (query.value && scope.value === 'text') { results.replaceChildren(); el('count').textContent = ''; clearTimeout(searchTimer); searchTimer = setTimeout(renderMatches, 90); }
 };
+function setSearchScope(mode) {
+  scope.value = mode;
+  const names = mode === 'names';
+  query.placeholder = names ? 'Search file names…' : 'Search text…';
+  query.setAttribute('aria-label', names ? 'Find file names' : 'Find text in current draft');
+  renderMatches(); query.focus(); query.select();
+}
+scope.onchange = () => setSearchScope(scope.value);
 query.oninput = renderMatches;
 query.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); results.querySelector('button')?.click(); } };
 el('save').onclick = () => { if (!dirty) return; flush(); };
@@ -176,7 +202,10 @@ el('download').onclick = () => {
 document.addEventListener('keydown', e => {
   if (!e.ctrlKey && !e.metaKey) return;
   if (e.key.toLowerCase() === 's') { e.preventDefault(); flush(); }
-  if (e.key.toLowerCase() === 'f' && active()) { e.preventDefault(); query.focus(); query.select(); }
+  if (active() && !e.shiftKey && !e.altKey) {
+    const key = e.key.toLowerCase();
+    if (key === 'f' || key === 'p') { e.preventDefault(); setSearchScope(key === 'p' ? 'names' : 'text'); }
+  }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 window.addEventListener('pagehide', flush);
