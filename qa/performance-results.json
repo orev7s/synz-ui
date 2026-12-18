@@ -123,7 +123,8 @@
           }
         }
       }
-    ]
+    ],
+    "publishedEquivalent": "b9543bc"
   },
   "candidate": {
     "commit": "c0108c4",
@@ -278,6 +279,7 @@
           }
         }
       }
-    ]
+    ],
+    "publishedEquivalent": "3efa1c7"
   }
 }

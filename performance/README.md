@@ -24,7 +24,7 @@ node performance/bench.mjs
 The basic benchmark uses generated ASCII Luau-like lines (1 and 8 MiB). For a paired comparison with the original offline baseline, extract its search module to a temporary `.mjs` file and pass the path to the comparison harness:
 
 ```sh
-git show 472af5d:performance/search.mjs > /tmp/synz-baseline-search.mjs
+git show b9543bc:performance/search.mjs > /tmp/synz-baseline-search.mjs
 node performance/compare-search.mjs /tmp/synz-baseline-search.mjs
 ```
 

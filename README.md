@@ -1,6 +1,7 @@
 # Synz · offline editor study
 
-A small source-editing workspace and three design studies. All files are local.
+This branch is a standalone, local-only Luau source editor.
+It does not replace the original application on the main branch.
 The existing Synz API is untouched: this project contains no executor, injector,
 IPC, or game-client integration. No account or installation is needed to try
 a preview.
@@ -26,8 +27,6 @@ the same draft storage. Use Ctrl+C to stop the server.
   See [the draft contract](reliability/README.md) for recovery details.
 - `performance/search.mjs` provides bounded literal search; run
   `node performance/bench.mjs` for a reproducible local benchmark.
-- `design/` holds three visual directions, not three production implementations.
-  Review these separately before selecting a final design.
 
 Run module tests from the root with `node --test`. Modules are native ES modules;
 the Node tests need no npm install. Keep document changes, storage, search, and
