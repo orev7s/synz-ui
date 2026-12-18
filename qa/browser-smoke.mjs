@@ -120,6 +120,55 @@ try {
   assert.equal(await tabs.filter({hasText:'Harbor QA'}).count(),0);
   note('Cancel preserved the draft; intentional removal survived reload');
 
+  // Both pages load the same revision. Only the tab which writes first may save it.
+  const rival = await ctx.newPage();
+  await rival.goto(origin);
+  await page.getByTestId('source-editor').fill('-- first window draft');
+  await page.getByTestId('source-editor').press('Control+s');
+  await rival.getByTestId('source-editor').fill('-- second window edits');
+  await rival.getByTestId('source-editor').press('Control+s');
+  assert.match(await rival.getByTestId('save-status').textContent(),/another window/i);
+  assert.equal(await rival.getByTestId('source-editor').inputValue(),'-- second window edits');
+  await page.reload();
+  assert.equal(await editor.inputValue(),'-- first window draft');
+  await rival.close();
+  note('Two normal tabs detected a stale revision without overwriting the other window');
+
+  // Force storage write failure only. Exercise the real UI and inspect the downloaded bytes.
+  const limited = await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
+  await limited.route('**/*',guard);
+  await limited.addInitScript(() => {Storage.prototype.setItem = () => {throw new DOMException('QA quota','QuotaExceededError');};});
+  const blocked = await limited.newPage(); blocked.on('pageerror',e=>report.errors.push(e.message));
+  await blocked.goto(origin);
+  await blocked.getByTestId('source-editor').fill('-- hand back an unsaved draft');
+  await blocked.getByTestId('source-editor').press('Control+s');
+  assert.match(await blocked.getByTestId('save-status').textContent(),/storage is full/i);
+  const downloadPromise=blocked.waitForEvent('download');
+  await blocked.getByRole('button',{name:/download/i}).click();
+  const download = await downloadPromise;
+  assert.equal(await download.failure(),null);
+  assert.equal(await readFile(await download.path(),'utf8'),'-- hand back an unsaved draft');
+  assert.ok(download.suggestedFilename().endsWith('.luau'));
+  await limited.close();
+  note('On simulated disk-quota failure, real Download exported the exact unsaved text');
+
+  // A draft written on a different OS may carry CRLF. Browser textareas expose LF.
+  const imported = await ctx.newPage();
+  await imported.goto(origin);
+  await imported.evaluate(()=>{
+    const draft={id:'qa-crlf',name:'Mixed.luau',text:'-- a\r\n-- b\r\nlocal marker = true'};
+    localStorage.clear();
+    localStorage.setItem('luau-editor:drafts:a',JSON.stringify({version:1,revision:1,state:{documents:[draft],activeId:draft.id}}));
+  });
+  await imported.reload();
+  await imported.getByTestId('search-input').fill('marker');
+  const hit=imported.getByTestId('search-result');
+  assert.match(await hit.textContent(),/line 3, column 7/i);
+  await hit.click();
+  assert.equal(await imported.getByTestId('source-editor').evaluate(e=>e.value.slice(e.selectionStart,e.selectionEnd)),'marker');
+  await imported.close();
+  note('A restored Windows CRLF draft selected the exact match after two line breaks');
+
   assert.deepEqual(report.externalRequests,[], 'unexpected remote connections');
   assert.deepEqual(report.errors,[], 'uncaught page errors');
   note('No external page requests, WebSockets or uncaught page errors');
