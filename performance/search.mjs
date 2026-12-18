@@ -22,17 +22,18 @@ export function searchText(text, query, { limit = 100, signal } = {}) {
   const pattern = new RegExp(escaped, 'giu');
   let line = 1;
   let lineStart = 0;
-  let scanned = 0;
+  // Match the last code unit in each logical line ending, even for CRLF.
+  const newline = /\n|\r(?!\n)/g;
+  let nextBreak;
 
   for (let hit; (hit = pattern.exec(text)) !== null;) {
     if (matches.length === limit) return { matches, truncated: true };
-    // Advance once through the source; don't split or rescan it for each hit.
-    for (; scanned < hit.index; scanned++) {
-      const ch = text.charCodeAt(scanned);
-      if (ch === 10 || (ch === 13 && text.charCodeAt(scanned + 1) !== 10)) {
-        line++;
-        lineStart = scanned + 1;
-      }
+    // Keep a forward-only newline cursor rather than allocating all lines.
+    if (nextBreak === undefined && hit.index > 0) nextBreak = newline.exec(text);
+    while (nextBreak && nextBreak.index < hit.index) {
+      line++;
+      lineStart = nextBreak.index + 1;
+      nextBreak = newline.exec(text);
     }
     matches.push({ offset: hit.index, length: hit[0].length,
       line, column: hit.index - lineStart + 1 });
