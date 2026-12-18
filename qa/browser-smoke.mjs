@@ -149,8 +149,41 @@ try {
   assert.equal(await download.failure(),null);
   assert.equal(await readFile(await download.path(),'utf8'),'-- hand back an unsaved draft');
   assert.ok(download.suggestedFilename().endsWith('.luau'));
-  await limited.close();
   note('On simulated disk-quota failure, real Download exported the exact unsaved text');
+
+  // Click a real anchor, preserving the user activation browsers require for beforeunload.
+  async function appendLeaveLink(tab, target) {
+    await tab.evaluate(href=>{
+      const link=document.createElement('a');
+      link.href=href;
+      link.textContent='Leave editor (QA)';
+      Object.assign(link.style,{position:'fixed',bottom:'4px',right:'4px',zIndex:'999',background:'white',color:'black'});
+      document.body.append(link);
+    }, target);
+    return tab.getByRole('link',{name:'Leave editor (QA)',exact:true});
+  }
+  const blockedLink=await appendLeaveLink(blocked,'/?try-leave-unsaved');
+  const fromBlocked=blocked.url();
+  // Set up both waiters before clicking: without a guard the page really does leave.
+  const maybeDialog=blocked.waitForEvent('dialog',{timeout:2000})
+    .then(async dialog=>{const type=dialog.type(); await dialog.dismiss(); return type;})
+    .catch(()=>null);
+  await blockedLink.click({noWaitAfter:true});
+  assert.equal(await maybeDialog,'beforeunload','browser must warn before discarding an unsaved draft');
+  assert.equal(blocked.url(),fromBlocked);
+  assert.equal(await blocked.getByTestId('source-editor').inputValue(),'-- hand back an unsaved draft');
+  await limited.close();
+  note('Canceling the native leave-page warning kept the exact unsaved draft');
+
+  const savedLink=await appendLeaveLink(page,'/?try-leave-saved');
+  const savedDialogs=[];
+  const recordSavedDialog=async dialog=>{savedDialogs.push(dialog.type()); await dialog.accept();};
+  page.on('dialog',recordSavedDialog);
+  await Promise.all([page.waitForURL(origin+'/?try-leave-saved'),savedLink.click()]);
+  page.off('dialog',recordSavedDialog);
+  assert.deepEqual(savedDialogs,[],'a saved draft should not prompt before leaving');
+  assert.equal(await editor.inputValue(),'-- first window draft');
+  note('A saved draft allowed immediate navigation without warning and was restored afterward');
 
   // A draft written on a different OS may carry CRLF. Browser textareas expose LF.
   const imported = await ctx.newPage();
