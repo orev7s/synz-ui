@@ -202,6 +202,31 @@ try {
   await imported.close();
   note('A restored Windows CRLF draft selected the exact match after two line breaks');
 
+  // A navigation-only gesture must neither recreate file tabs nor serialize drafts.
+  const nav = await browser.newContext({serviceWorkers:'block'}); await nav.route('**/*', guard);
+  const viewer = await nav.newPage(); await viewer.goto(origin);
+  await viewer.getByTestId('source-editor').fill('-- workspace fixture'); await viewer.keyboard.press('Control+s');
+  await viewer.evaluate(() => {
+    window.firstFileTab = document.querySelector('[role=tab]');
+    window.navSlots = ['a','b'].map(k=>localStorage.getItem('luau-editor:drafts:'+k));
+  });
+  await viewer.keyboard.press('Control+p');
+  const quickFind = viewer.getByTestId('search-input');
+  await quickFind.fill('TID'); await quickFind.press('Enter');
+  assert.equal(await viewer.locator('[role=tab][aria-selected=true]').textContent(),'Tide.luau');
+  assert.equal(await viewer.evaluate(()=>window.firstFileTab === document.querySelector('[role=tab]')),true);
+  assert.equal(await viewer.evaluate(()=>window.navSlots.every((v,i)=>v===localStorage.getItem('luau-editor:drafts:'+['a','b'][i]))),true);
+  await viewer.reload();
+  assert.equal(await viewer.locator('[role=tab][aria-selected=true]').textContent(),'Tide.luau');
+  note('Quick-open found a file name without rebuilding tabs or overwriting draft snapshots; the selection survived reload');
+  await viewer.keyboard.press('Control+f'); await quickFind.fill('height');
+  assert.equal(await viewer.getByTestId('search-result').count(),1);
+  await viewer.getByTestId('source-editor').fill('new buffer without matches');
+  await viewer.getByTestId('search-result').waitFor({state:'detached'});
+  await quickFind.fill('new buffer'); await quickFind.press('Enter');
+  assert.equal(await viewer.getByTestId('source-editor').evaluate(e=>e.value.slice(e.selectionStart,e.selectionEnd)),'new buffer');
+  await nav.close();
+  note('Text search discarded its previous document index after typing');
   assert.deepEqual(report.externalRequests,[], 'unexpected remote connections');
   assert.deepEqual(report.errors,[], 'uncaught page errors');
   note('No external page requests, WebSockets or uncaught page errors');
